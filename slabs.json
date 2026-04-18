@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "selector.rules: ordered list — first rule whose upTo >= totalUnits wins.",
+    "  upTo: null means unbounded (catch-all, must be last).",
+    "  use: must match a 'key' field in slabSets array.",
+    "slabSets: ARRAY (not object) so insertion order is guaranteed.",
+    "  Each set has a unique 'key', a display 'label', and a 'slabs' array.",
+    "slabs: ordered low-to-high. 'to': null means unbounded (last slab only).",
+    "  fixedCharge: flat fee added the moment any unit falls in this slab.",
+    "  Set fixedCharge to 0 to disable it for a slab."
+  ],
+
+  "selector": {
+    "field": "totalUnits",
+    "rules": [
+      { "upTo": 500,  "use": "upto500"  },
+      { "upTo": null, "use": "above500" }
+    ]
+  },
+
+  "slabSets": [
+    {
+      "key": "upto500",
+      "label": "Consumption up to 500 units (bi-monthly)",
+      "slabs": [
+        { "from":   1, "to": 100, "rate": 0.00, "fixedCharge": 0 },
+        { "from": 101, "to": 200, "rate": 2.35, "fixedCharge": 0 },
+        { "from": 201, "to": 400, "rate": 4.70, "fixedCharge": 0 },
+        { "from": 401, "to": 500, "rate": 6.30, "fixedCharge": 0 }
+      ]
+    },
+    {
+      "key": "above500",
+      "label": "Consumption above 500 units (bi-monthly)",
+      "slabs": [
+        { "from":   1, "to": 100,  "rate":  0.00, "fixedCharge": 0 },
+        { "from": 101, "to": 400,  "rate":  4.70, "fixedCharge": 0 },
+        { "from": 401, "to": 500,  "rate":  6.30, "fixedCharge": 0 },
+        { "from": 501, "to": 600,  "rate":  8.40, "fixedCharge": 0 },
+        { "from": 601, "to": 800,  "rate":  9.45, "fixedCharge": 0 },
+        { "from": 801, "to": 1000, "rate": 10.50, "fixedCharge": 0 },
+        { "from": 1001,"to": null, "rate": 11.55, "fixedCharge": 0 }
+      ]
+    }
+  ]
+}

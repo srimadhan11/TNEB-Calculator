@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reverse Electricity Calculator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+
+  <h1>Reverse Electricity Calculator</h1>
+  <a class="nav-link" href="index.html">&#8594; Switch to Bill Calculator (Units &#8594; Amount)</a>
+
+  <label for="amount">Total Bill Amount (&#8377;)</label>
+  <input type="number" id="amount" placeholder="e.g. 5000" min="0" step="0.01">
+  <button id="btn" disabled>Find Consumed Units</button>
+
+  <div id="msg" class="msg-error" role="alert" aria-live="polite"></div>
+  <div id="result" class="result-section"></div>
+
+</div>
+<script src="calc.js"></script>
+<script>
+'use strict';
+
+const inputEl  = document.getElementById('amount');
+const btn      = document.getElementById('btn');
+const msgEl    = document.getElementById('msg');
+const resultEl = document.getElementById('result');
+
+// ── Initialise: load config, then enable the button ──────────────────────────
+Calc.loadConfig(
+  function onReady() {
+    btn.disabled = false;
+    showMsg('', '');
+  },
+  function onError(msg) {
+    // Show config/validation errors directly on screen (#14)
+    showMsg(msg, 'msg-error');
+  }
+);
+
+// ── Event listeners ───────────────────────────────────────────────────────────
+
+btn.addEventListener('click', calculate);
+
+// Enter key submits (#13)
+inputEl.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !btn.disabled) calculate();
+});
+
+// Clear results when user edits the input
+inputEl.addEventListener('input', function() {
+  resultEl.innerHTML = '';
+  showMsg('', '');
+});
+
+// ── Calculation ───────────────────────────────────────────────────────────────
+
+function calculate() {
+  resultEl.innerHTML = '';
+  showMsg('', '');
+
+  const raw = inputEl.value.trim();
+  if (raw === '') { showMsg('Please enter a bill amount.', 'msg-error'); return; }
+
+  // Accept decimals (paise), but must be a finite non-negative number (#12)
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 0) {
+    showMsg('Amount must be a positive number.', 'msg-error');
+    return;
+  }
+  if (amount === 0) {
+    showMsg('A zero bill means zero units consumed.', 'msg-warn');
+    return;
+  }
+
+  const { valid, fallback } = Calc.calcReverse(amount);
+
+  if (fallback) {
+    // No self-consistent solution — amount may sit at a slab-set boundary.
+    // Show all tried sets as best-estimates with a clear explanation (#7).
+    let html = '<p class="msg-warn">No single consistent slab set found for &#8377;'
+             + Calc.fmtNum(amount)
+             + '. This can happen when the bill amount sits exactly on the boundary '
+             + 'between two slab sets. Best estimates per set are shown below.</p>';
+    html += '<div class="candidates">';
+    for (const c of valid) {
+      html += '<div class="candidate-block">' + buildTable(c) + '</div>';
+    }
+    html += '</div>';
+    resultEl.innerHTML = html;
+    return;
+  }
+
+  if (valid.length === 1) {
+    resultEl.innerHTML = buildTable(valid[0]);
+    return;
+  }
+
+  // Multiple consistent answers (rare: exact boundary case)
+  let html = '<p class="msg-warn">The amount &#8377;' + Calc.fmtNum(amount)
+           + ' is consistent with more than one slab set (boundary case). '
+           + 'Both interpretations are shown below.</p>';
+  html += '<div class="candidates">';
+  for (const c of valid) {
+    html += '<div class="candidate-block">' + buildTable(c) + '</div>';
+  }
+  html += '</div>';
+  resultEl.innerHTML = html;
+}
+
+// ── Table builder ─────────────────────────────────────────────────────────────
+
+/**
+ * Render one candidate result.
+ * Uses data-slab-index + slab-alt CSS class for per-slab-group alternating colour (#5).
+ */
+function buildTable(candidate) {
+  let html = '<p class="set-label">Slab set: ' + candidate.setLabel + '</p>';
+  html += '<table>';
+  html += '<thead><tr>'
+        + '<th>Slab</th>'
+        + '<th>Description</th>'
+        + '<th>Units</th>'
+        + '<th>Rate (&#8377;)</th>'
+        + '<th>Amount (&#8377;)</th>'
+        + '</tr></thead>';
+  html += '<tbody>';
+
+  let lastSlabIndex = -1;
+  let altToggle = false;
+
+  for (const r of candidate.rows) {
+    if (r.slabIndex !== lastSlabIndex) {
+      altToggle = !altToggle;
+      lastSlabIndex = r.slabIndex;
+    }
+
+    const groupCls = altToggle ? 'slab-alt' : '';
+    const typeCls  = r.type === 'fixed' ? 'fixed-row' : '';
+    const cls      = [groupCls, typeCls].filter(Boolean).join(' ');
+    const clsAttr  = cls ? ' class="' + cls + '"' : '';
+
+    html += '<tr data-slab-index="' + r.slabIndex + '"' + clsAttr + '>'
+          + '<td>' + r.label + '</td>'
+          + '<td>' + (r.type === 'fixed' ? 'Fixed Charge' : 'Energy Charge') + '</td>'
+          + '<td>' + (r.units === null ? '&#8212;' : Calc.fmtUnits(r.units)) + '</td>'
+          + '<td>' + (r.rate  === null ? '&#8212;' : r.rate) + '</td>'
+          + '<td>&#8377;' + Calc.fmtNum(r.amount) + '</td>'
+          + '</tr>';
+  }
+
+  // Total row: columns are Slab / Desc / (merged) Billed amount / Units
+  html += '<tr class="total-row">'
+        + '<td colspan="3">Total</td>'
+        + '<td>&#8377;' + Calc.fmtNum(candidate.billed) + '</td>'
+        + '<td>' + Calc.fmtUnits(candidate.units) + ' units</td>'
+        + '</tr>';
+  html += '</tbody></table>';
+
+  html += '<p class="big-total"><strong>'
+        + Calc.fmtUnits(candidate.units)
+        + ' units</strong> consumed for &#8377;'
+        + Calc.fmtNum(candidate.billed) + '</p>';
+
+  // Leftover explanation (#7): only show when meaningful
+  if (candidate.leftover > 0.01) {
+    html += '<p class="msg-info">&#8377;' + Calc.fmtNum(candidate.leftover)
+          + ' of your bill could not be mapped to additional units &mdash; '
+          + 'this remainder is less than the fixed charge required to enter the next slab.</p>';
+  }
+
+  return html;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function showMsg(text, cls) {
+  msgEl.textContent = text;
+  msgEl.className   = cls || '';
+}
+</script>
+</body>
+</html>

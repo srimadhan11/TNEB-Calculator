@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Electricity Bill Calculator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+
+  <h1>Electricity Bill Calculator</h1>
+  <a class="nav-link" href="reverse.html">&#8594; Switch to Reverse Calculator (Amount &#8594; Units)</a>
+
+  <label for="units">Consumed Units (whole number)</label>
+  <input type="number" id="units" placeholder="e.g. 750" min="1" step="1">
+  <button id="btn" disabled>Calculate Bill</button>
+
+  <div id="msg" class="msg-error" role="alert" aria-live="polite"></div>
+  <div id="result" class="result-section"></div>
+
+</div>
+<script src="calc.js"></script>
+<script>
+'use strict';
+
+const inputEl  = document.getElementById('units');
+const btn      = document.getElementById('btn');
+const msgEl    = document.getElementById('msg');
+const resultEl = document.getElementById('result');
+
+// ── Initialise: load config, then enable the button ──────────────────────────
+Calc.loadConfig(
+  function onReady() {
+    btn.disabled = false;
+    showMsg('', '');
+  },
+  function onError(msg) {
+    // Show config/validation errors directly on screen (#14)
+    showMsg(msg, 'msg-error');
+  }
+);
+
+// ── Event listeners ───────────────────────────────────────────────────────────
+
+btn.addEventListener('click', calculate);
+
+// Enter key submits (#13)
+inputEl.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !btn.disabled) calculate();
+});
+
+// Clear results when user edits the input
+inputEl.addEventListener('input', function() {
+  resultEl.innerHTML = '';
+  showMsg('', '');
+});
+
+// ── Calculation ───────────────────────────────────────────────────────────────
+
+function calculate() {
+  resultEl.innerHTML = '';
+  showMsg('', '');
+
+  const raw = inputEl.value.trim();
+  if (raw === '') { showMsg('Please enter the number of units.', 'msg-error'); return; }
+
+  // Enforce whole-number integer input (#12)
+  const units = Number(raw);
+  if (!Number.isFinite(units) || units <= 0) {
+    showMsg('Units must be a positive number.', 'msg-error');
+    return;
+  }
+  if (!Number.isInteger(units)) {
+    showMsg('Units must be a whole number (no decimals).', 'msg-error');
+    return;
+  }
+
+  const { setLabel, rows, total } = Calc.calcForward(units);
+  resultEl.innerHTML = buildTable(setLabel, rows, total, units);
+}
+
+// ── Table builder ─────────────────────────────────────────────────────────────
+
+/**
+ * Render the breakdown table.
+ * Alternates row background colour per slab group (not per row),
+ * so fixed-charge and energy-charge rows of the same slab share a colour. (#5)
+ */
+function buildTable(setLabel, rows, total, units) {
+  let html = '<p class="set-label">Slab set: ' + setLabel + '</p>';
+  html += '<table>';
+  html += '<thead><tr>'
+        + '<th>Slab</th>'
+        + '<th>Description</th>'
+        + '<th>Units</th>'
+        + '<th>Rate (&#8377;)</th>'
+        + '<th>Amount (&#8377;)</th>'
+        + '</tr></thead>';
+  html += '<tbody>';
+
+  // Track slab-group parity for alternating background (#5)
+  let lastSlabIndex = -1;
+  let altToggle = false;
+
+  for (const r of rows) {
+    if (r.slabIndex !== lastSlabIndex) {
+      altToggle = !altToggle;
+      lastSlabIndex = r.slabIndex;
+    }
+
+    const groupCls = altToggle ? 'slab-alt' : '';
+    const typeCls  = r.type === 'fixed' ? 'fixed-row' : '';
+    const cls      = [groupCls, typeCls].filter(Boolean).join(' ');
+    const clsAttr  = cls ? ' class="' + cls + '"' : '';
+
+    html += '<tr data-slab-index="' + r.slabIndex + '"' + clsAttr + '>'
+          + '<td>' + r.label + '</td>'
+          + '<td>' + (r.type === 'fixed' ? 'Fixed Charge' : 'Energy Charge') + '</td>'
+          + '<td>' + (r.units === null ? '&#8212;' : Calc.fmtUnits(r.units)) + '</td>'
+          + '<td>' + (r.rate  === null ? '&#8212;' : r.rate) + '</td>'
+          + '<td>&#8377;' + Calc.fmtNum(r.amount) + '</td>'
+          + '</tr>';
+  }
+
+  html += '<tr class="total-row">'
+        + '<td colspan="4">Total</td>'
+        + '<td>&#8377;' + Calc.fmtNum(total) + '</td>'
+        + '</tr>';
+  html += '</tbody></table>';
+  html += '<p class="big-total">Total Bill: <strong>&#8377;' + Calc.fmtNum(total)
+        + '</strong> for ' + units + ' units</p>';
+
+  return html;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/** Show a message in the message area. Pass empty strings to clear. */
+function showMsg(text, cls) {
+  msgEl.textContent = text;
+  msgEl.className   = cls || '';
+}
+</script>
+</body>
+</html>
