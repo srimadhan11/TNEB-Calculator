@@ -141,7 +141,7 @@ function _validateConfig(cfg) {
 
 /** Find a slabSet by its key field. Returns the set object or null. */
 function _findSet(key) {
-  return _config.slabSets.find(function(s) { return s.key === key; }) || null;
+  return _config.slabSets.find(s => s.key === key) || null;
 }
 
 /**
@@ -246,25 +246,24 @@ function calcForward(units) {
  */
 function calcReverse(targetAmount) {
   // Tolerance for floating-point noise when comparing leftover to zero
-  var LEFTOVER_TOLERANCE = 0.01;
+  const LEFTOVER_TOLERANCE = 0.01;
 
-  var tried = [];
+  const tried = [];
 
   // Iterate selector.rules (array) — authoritative priority order
-  for (var ri = 0; ri < _config.selector.rules.length; ri++) {
-    var rule   = _config.selector.rules[ri];
-    var set    = _findSet(rule.use);
-    var result = _solveForSet(set.slabs, targetAmount);
+  for (const rule of _config.selector.rules) {
+    const set    = _findSet(rule.use);
+    const result = _solveForSet(set.slabs, targetAmount);
     result.key      = rule.use;
     result.setLabel = set.label;
     tried.push(result);
   }
 
   // Consistent = selector agrees on the set AND amount is fully consumed
-  var consistent = tried.filter(function(r) {
-    var resolved       = _resolveSlabSet(r.units);
-    var selectorAgrees = resolved && resolved.key === r.key;
-    var fullyConsumed  = r.leftover <= LEFTOVER_TOLERANCE;
+  const consistent = tried.filter(function(r) {
+    const resolved       = _resolveSlabSet(r.units);
+    const selectorAgrees = resolved && resolved.key === r.key;
+    const fullyConsumed  = r.leftover <= LEFTOVER_TOLERANCE;
     return selectorAgrees && fullyConsumed;
   });
 

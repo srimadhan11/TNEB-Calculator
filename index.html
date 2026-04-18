@@ -5,104 +5,104 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Electricity Bill Calculator</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    .calc-section { display: none; }
+    .calc-section.active { display: block; }
+  </style>
 </head>
 <body>
 <div class="container">
 
   <h1>Electricity Bill Calculator</h1>
-  <a class="nav-link" href="reverse.html">&#8594; Switch to Reverse Calculator (Amount &#8594; Units)</a>
+  <a class="nav-link" href="#" id="toggle-link">&#8594; Switch to Reverse Calculator (Amount &#8594; Units)</a>
 
-  <label for="units">Consumed Units (whole number)</label>
-  <input type="number" id="units" placeholder="e.g. 750" min="1" step="1">
-  <button id="btn" disabled>Calculate Bill</button>
+  <!-- Forward calculator -->
+  <div class="calc-section active" id="section-forward">
+    <label for="units">Consumed Units (whole number)</label>
+    <input type="number" id="units" placeholder="e.g. 750" min="1" step="1">
+    <button id="btn-forward" disabled>Calculate Bill</button>
+    <div id="msg-forward" class="msg-error" role="alert" aria-live="polite"></div>
+    <div id="result-forward" class="result-section"></div>
+  </div>
 
-  <div id="msg" class="msg-error" role="alert" aria-live="polite"></div>
-  <div id="result" class="result-section"></div>
+  <!-- Reverse calculator -->
+  <div class="calc-section" id="section-reverse">
+    <label for="amount">Total Bill Amount (&#8377;)</label>
+    <input type="number" id="amount" placeholder="e.g. 5000" min="0" step="0.01">
+    <button id="btn-reverse" disabled>Find Consumed Units</button>
+    <div id="msg-reverse" class="msg-error" role="alert" aria-live="polite"></div>
+    <div id="result-reverse" class="result-section"></div>
+  </div>
 
 </div>
 <script src="calc.js"></script>
 <script>
 'use strict';
 
-const inputEl  = document.getElementById('units');
-const btn      = document.getElementById('btn');
-const msgEl    = document.getElementById('msg');
-const resultEl = document.getElementById('result');
+// ── DOM elements ──────────────────────────────────────────────────────────────
 
-// ── Initialise: load config, then enable the button ──────────────────────────
+const elSectionFwd  = document.getElementById('section-forward');
+const elSectionRev  = document.getElementById('section-reverse');
+const elToggleLink  = document.getElementById('toggle-link');
+
+const elBtnFwd      = document.getElementById('btn-forward');
+const elInputFwd    = document.getElementById('units');
+const elMsgFwd      = document.getElementById('msg-forward');
+const elResultFwd   = document.getElementById('result-forward');
+
+const elBtnRev      = document.getElementById('btn-reverse');
+const elInputRev    = document.getElementById('amount');
+const elMsgRev      = document.getElementById('msg-reverse');
+const elResultRev   = document.getElementById('result-reverse');
+
+// ── Tab toggle ────────────────────────────────────────────────────────────────
+
+let _activeCalc = 'forward';
+
+elToggleLink.addEventListener('click', function(e) {
+  e.preventDefault();
+  _activeCalc = _activeCalc === 'forward' ? 'reverse' : 'forward';
+  const isForward = _activeCalc === 'forward';
+  elSectionFwd.classList.toggle('active', isForward);
+  elSectionRev.classList.toggle('active', !isForward);
+  elToggleLink.textContent = isForward
+    ? '\u2192 Switch to Reverse Calculator (Amount \u2192 Units)'
+    : '\u2192 Switch to Bill Calculator (Units \u2192 Amount)';
+});
+
+// ── Initialise: load config, then enable both buttons ─────────────────────────
+
 Calc.loadConfig(
   function onReady() {
-    btn.disabled = false;
-    showMsg('', '');
+    elBtnFwd.disabled = false;
+    elBtnRev.disabled = false;
   },
   function onError(msg) {
-    // Show config/validation errors directly on screen (#14)
-    showMsg(msg, 'msg-error');
+    // Both sections are shown the error since either may be active at load time
+    showMsg(elMsgFwd, msg, 'msg-error');
+    showMsg(elMsgRev, msg, 'msg-error');
   }
 );
 
-// ── Event listeners ───────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-btn.addEventListener('click', calculate);
-
-// Enter key submits (#13)
-inputEl.addEventListener('keydown', function(e) {
-  if (e.key === 'Enter' && !btn.disabled) calculate();
-});
-
-// Clear results when user edits the input
-inputEl.addEventListener('input', function() {
-  resultEl.innerHTML = '';
-  showMsg('', '');
-});
-
-// ── Calculation ───────────────────────────────────────────────────────────────
-
-function calculate() {
-  resultEl.innerHTML = '';
-  showMsg('', '');
-
-  const raw = inputEl.value.trim();
-  if (raw === '') { showMsg('Please enter the number of units.', 'msg-error'); return; }
-
-  // Enforce whole-number integer input (#12)
-  const units = Number(raw);
-  if (!Number.isFinite(units) || units <= 0) {
-    showMsg('Units must be a positive number.', 'msg-error');
-    return;
-  }
-  if (!Number.isInteger(units)) {
-    showMsg('Units must be a whole number (no decimals).', 'msg-error');
-    return;
-  }
-
-  const { setLabel, rows, total } = Calc.calcForward(units);
-  resultEl.innerHTML = buildTable(setLabel, rows, total, units);
+/** Show a message in the given element. Pass empty strings to clear. */
+function showMsg(el, text, cls) {
+  el.textContent = text;
+  el.className   = cls || '';
 }
 
-// ── Table builder ─────────────────────────────────────────────────────────────
-
 /**
- * Render the breakdown table.
+ * Render slab detail rows into HTML.
  * Alternates row background colour per slab group (not per row),
- * so fixed-charge and energy-charge rows of the same slab share a colour. (#5)
+ * so fixed-charge and energy-charge rows of the same slab share a colour.
  */
-function buildTable(setLabel, rows, total, units) {
-  let html = '<p class="set-label">Slab set: ' + setLabel + '</p>';
-  html += '<table>';
-  html += '<thead><tr>'
-        + '<th>Slab</th>'
-        + '<th>Description</th>'
-        + '<th>Units</th>'
-        + '<th>Rate (&#8377;)</th>'
-        + '<th>Amount (&#8377;)</th>'
-        + '</tr></thead>';
-  html += '<tbody>';
-
-  // Track slab-group parity for alternating background (#5)
+function buildTableRows(rows) {
+  let html = '';
   let lastSlabIndex = -1;
   let altToggle = false;
 
+  // Track slab-group parity for alternating background
   for (const r of rows) {
     if (r.slabIndex !== lastSlabIndex) {
       altToggle = !altToggle;
@@ -123,8 +123,83 @@ function buildTable(setLabel, rows, total, units) {
           + '</tr>';
   }
 
+  return html;
+}
+
+/** Shared table header used by both forward and reverse tables. */
+function buildTableHeader() {
+  return '<thead><tr>'
+       + '<th>Slab</th>'
+       + '<th>Description</th>'
+       + '<th>Units</th>'
+       + '<th>Rate (&#8377;)</th>'
+       + '<th>Amount (&#8377;)</th>'
+       + '</tr></thead>';
+}
+
+/**
+ * Wrap a list of candidates in the multi-result layout.
+ * Used by calculateReverse for both the fallback and boundary-case paths,
+ * which differ only in their warning message.
+ */
+function buildCandidatesHtml(warningHtml, candidates) {
+  let html = warningHtml;
+  html += '<div class="candidates">';
+  for (const c of candidates) {
+    html += '<div class="candidate-block">' + buildReverseTable(c) + '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+// ── Forward calculator ────────────────────────────────────────────────────────
+
+elBtnFwd.addEventListener('click', calculate);
+
+// Enter key submits
+elInputFwd.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !elBtnFwd.disabled) calculate();
+});
+
+// Clear results when user edits the input
+elInputFwd.addEventListener('input', function() {
+  elResultFwd.innerHTML = '';
+  showMsg(elMsgFwd, '', '');
+});
+
+function calculate() {
+  elResultFwd.innerHTML = '';
+  showMsg(elMsgFwd, '', '');
+
+  const raw = elInputFwd.value.trim();
+  if (raw === '') { showMsg(elMsgFwd, 'Please enter the number of units.', 'msg-error'); return; }
+
+  // Enforce whole-number integer input
+  const units = Number(raw);
+  if (!Number.isFinite(units) || units <= 0) {
+    showMsg(elMsgFwd, 'Units must be a positive number.', 'msg-error');
+    return;
+  }
+  if (!Number.isInteger(units)) {
+    showMsg(elMsgFwd, 'Units must be a whole number (no decimals).', 'msg-error');
+    return;
+  }
+
+  const { setLabel, rows, total } = Calc.calcForward(units);
+  elResultFwd.innerHTML = buildForwardTable(setLabel, rows, total, units);
+}
+
+/** Render the forward calc breakdown table. */
+function buildForwardTable(setLabel, rows, total, units) {
+  let html = '<p class="set-label">Slab set: ' + setLabel + '</p>';
+  html += '<table>' + buildTableHeader() + '<tbody>';
+  html += buildTableRows(rows);
+
+  // Total row: units in Units col, — in Rate col, total amount in Amount col
   html += '<tr class="total-row">'
-        + '<td colspan="4">Total</td>'
+        + '<td colspan="2">Total</td>'
+        + '<td>' + Calc.fmtUnits(units) + ' units</td>'
+        + '<td>&#8212;</td>'
         + '<td>&#8377;' + Calc.fmtNum(total) + '</td>'
         + '</tr>';
   html += '</tbody></table>';
@@ -134,12 +209,92 @@ function buildTable(setLabel, rows, total, units) {
   return html;
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Reverse calculator ────────────────────────────────────────────────────────
 
-/** Show a message in the message area. Pass empty strings to clear. */
-function showMsg(text, cls) {
-  msgEl.textContent = text;
-  msgEl.className   = cls || '';
+elBtnRev.addEventListener('click', calculateReverse);
+
+// Enter key submits
+elInputRev.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !elBtnRev.disabled) calculateReverse();
+});
+
+// Clear results when user edits the input
+elInputRev.addEventListener('input', function() {
+  elResultRev.innerHTML = '';
+  showMsg(elMsgRev, '', '');
+});
+
+function calculateReverse() {
+  elResultRev.innerHTML = '';
+  showMsg(elMsgRev, '', '');
+
+  const raw = elInputRev.value.trim();
+  if (raw === '') { showMsg(elMsgRev, 'Please enter a bill amount.', 'msg-error'); return; }
+
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 0) {
+    showMsg(elMsgRev, 'Amount must be a positive number.', 'msg-error');
+    return;
+  }
+  if (amount === 0) {
+    showMsg(elMsgRev, 'A zero bill means zero units consumed.', 'msg-warn');
+    return;
+  }
+
+  const { valid, fallback } = Calc.calcReverse(amount);
+
+  if (fallback) {
+    elResultRev.innerHTML = buildCandidatesHtml(
+      '<p class="msg-warn">No single consistent slab set found for &#8377;'
+      + Calc.fmtNum(amount)
+      + '. This can happen when the bill amount sits exactly on the boundary '
+      + 'between two slab sets. Best estimates per set are shown below.</p>',
+      valid
+    );
+    return;
+  }
+
+  if (valid.length === 1) {
+    elResultRev.innerHTML = buildReverseTable(valid[0]);
+    return;
+  }
+
+  // Rare: amount is consistent with more than one slab set (exact boundary case)
+  elResultRev.innerHTML = buildCandidatesHtml(
+    '<p class="msg-warn">The amount &#8377;' + Calc.fmtNum(amount)
+    + ' is consistent with more than one slab set (boundary case). '
+    + 'Both interpretations are shown below.</p>',
+    valid
+  );
+}
+
+/** Render one reverse-calc candidate result. */
+function buildReverseTable(candidate) {
+  let html = '<p class="set-label">Slab set: ' + candidate.setLabel + '</p>';
+  html += '<table>' + buildTableHeader() + '<tbody>';
+  html += buildTableRows(candidate.rows);
+
+  // Total row: units in Units col, — in Rate col, billed amount in Amount col
+  html += '<tr class="total-row">'
+        + '<td colspan="2">Total</td>'
+        + '<td>' + Calc.fmtUnits(candidate.units) + ' units</td>'
+        + '<td>&#8212;</td>'
+        + '<td>&#8377;' + Calc.fmtNum(candidate.billed) + '</td>'
+        + '</tr>';
+  html += '</tbody></table>';
+
+  html += '<p class="big-total"><strong>'
+        + Calc.fmtUnits(candidate.units)
+        + ' units</strong> consumed for &#8377;'
+        + Calc.fmtNum(candidate.billed) + '</p>';
+
+  if (candidate.leftover > 0.01) {
+    html += '<p class="msg-info">&#8377;' + Calc.fmtNum(candidate.leftover)
+          + ' of your bill could not be mapped to additional units &mdash; '
+          + 'this remainder is less than the fixed charge required to enter the next slab.</p>';
+  }
+
+  return html;
 }
 </script>
 </body>

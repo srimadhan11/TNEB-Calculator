@@ -1,9 +1,15 @@
+:root {
+  --color-ink:    #1a1a1a;  /* primary text, borders, dark backgrounds */
+  --color-bg:     #f4f1eb;  /* page background, inverted text */
+  --color-alt:    #eae6de;  /* alternating slab row background */
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
   font-family: Georgia, serif;
-  background: #f4f1eb;
-  color: #1a1a1a;
+  background: var(--color-bg);
+  color: var(--color-ink);
   min-height: 100vh;
   padding: 2rem 1rem;
 }
@@ -13,11 +19,12 @@ body {
 h1 {
   font-size: 1.6rem;
   font-weight: normal;
-  border-bottom: 2px solid #1a1a1a;
+  border-bottom: 2px solid var(--color-ink);
   padding-bottom: 0.5rem;
   margin-bottom: 0.4rem;
 }
 
+/* Doubles as the toggle link between the two calculators */
 .nav-link {
   display: inline-block;
   font-size: 0.85rem;
@@ -26,7 +33,7 @@ h1 {
   margin-bottom: 1.8rem;
   border-bottom: 1px dashed #999;
 }
-.nav-link:hover { color: #1a1a1a; }
+.nav-link:hover { color: var(--color-ink); }
 
 label { display: block; font-size: 0.9rem; margin-bottom: 0.3rem; color: #444; }
 
@@ -40,14 +47,18 @@ input[type="number"] {
   outline: none;
   margin-bottom: 1rem;
 }
-input[type="number"]:focus { border-color: #1a1a1a; }
+input[type="number"]:focus {
+  border-color: var(--color-ink);
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+}
 
 button {
   padding: 0.6rem 1.6rem;
   font-size: 0.95rem;
   font-family: Georgia, serif;
-  background: #1a1a1a;
-  color: #f4f1eb;
+  background: var(--color-ink);
+  color: var(--color-bg);
   border: none;
   cursor: pointer;
 }
@@ -74,16 +85,16 @@ table {
 thead th {
   text-align: left;
   padding: 0.5rem 0.6rem;
-  background: #1a1a1a;
-  color: #f4f1eb;
+  background: var(--color-ink);
+  color: var(--color-bg);
   font-weight: normal;
   font-size: 0.85rem;
 }
 
 /* Slab grouping: alternating background per slab-group, not per row.
    JS stamps data-slab-index on each row; CSS uses that to alternate. */
-tbody tr[data-slab-index]                       { background: #fff; }
-tbody tr[data-slab-index].slab-alt              { background: #eae6de; }
+tbody tr[data-slab-index]          { background: #fff; }
+tbody tr[data-slab-index].slab-alt { background: var(--color-alt); }
 
 tbody td { padding: 0.45rem 0.6rem; border-bottom: 1px solid #d5d0c8; }
 
@@ -93,8 +104,8 @@ tbody td { padding: 0.45rem 0.6rem; border-bottom: 1px solid #d5d0c8; }
 .total-row td {
   padding: 0.55rem 0.6rem;
   font-weight: bold;
-  background: #1a1a1a;
-  color: #f4f1eb;
+  background: var(--color-ink);
+  color: var(--color-bg);
   border: none;
 }
 
